@@ -1,0 +1,1866 @@
+### Non-AI-Slop Design Rules (Applied Across All Phases)
+ 1. **Typography & dividers over cards-inside-cards:** Use flat rows with hairline HorizontalDividers instead of wrapping every section in bordered boxes with identical shadows.
+ 2. **One job per bar:** Maximum 3–4 controls inline; move secondary filters into a single Filters bottom sheet.
+ 3. **Zero leaked telemetry or filler copy:** Strip ms latency counters, "indexed" counts, "Active" / "Immediate Release" noise badges, and instructional subtitles ("Browse all brands...").
+ 4. **Single token source:** Call ui/designsystem/ (RxSearchBar, RxChip, RxStatusBadge) and RxTheme tokens directly instead of stacking redundant wrappers.
+## Final 3-Phase Implementation Plan
+| Phase | Scope | Exact Changes |
+|---|---|---|
+| **Phase 1 (Delivered below)** | **Drug List + Jan Aushadhi + Drug Monograph** | • Remove "Active Only" toggle from UI and filter out discontinued drugs.
+• Collapse 5 stacked bars + 8 inline chips into **1 search bar + 1 compact row (Jan Aushadhi, Form, Filters, Reset)** with a clean ModalBottomSheet for Scope, Salt Type, Sort, Maker, and Recents.
+• Strip ms telemetry, CSV icon from search bar, "Common" strip, and card-in-card clutter in DrugDetailPane. |
+| **Phase 2** | **Minimal 4-Icon Home + More Tools + Enforce activeOnly in VM** | • Rebuild Home3DLauncherGrid.kt into a clean **4-tile grid only**: Quick OPD, Dx / Symptoms, Drugs, More Tools.
+• Move Pediatric Dose Calc, My Templates, Recent Rx, Safety Check, CSV/BODHI Imports, and Profile into a clean More Tools sheet/screen.
+• Retire JanAushadhiWorkspace from Home routing and lock activeOnly = true in DrugSearchViewModel.kt. |
+| **Phase 3** | **Quick OPD Condition View Overhaul** *(Dx/Symptoms untouched)* | • Tapping a Quick OPD condition opens **straight to the full Treatment Regimen** (Injectables first, then Oral & Adjuvants all together).
+• Move **Advice, Red Flags, and Safety Swaps** into a single minimal bottom trigger that expands into a rich, full-page sheet on demand. |
+## Phase 1: Production-Ready Code
+### 1. app/src/main/java/com/example/ui/components/CommandHeader.kt
+*Removes ms telemetry, removes the CSV upload button from the main search bar, removes the Active Only chip, and consolidates 8 inline filters + the Scope bar into a single compact row (Jan Aushadhi, Form, Filters sheet).*
+```kotlin
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.domain.model.CatalogSummary
+import com.example.ui.designsystem.RxChip
+import com.example.ui.designsystem.RxSearchBar
+import com.example.ui.state.CompositionFilter
+import com.example.ui.state.DosageFormFilter
+import com.example.ui.state.DrugSortOrder
+import com.example.ui.state.SearchMode
+import com.example.ui.theme.RxCorners
+import com.example.ui.theme.RxSpacing
+import java.util.Locale
+
+@Composable
+fun FormularyPinnedSearchBar(
+    query: String,
+    searchMode: SearchMode,
+    @Suppress("UNUSED_PARAMETER") queryLatencyMs: Long,
+    onQueryChanged: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenImportSheet: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    rxItemCount: Int = 0,
+    onOpenActiveRx: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val searchPlaceholder = when (searchMode) {
+        SearchMode.ALL -> stringResource(R.string.search_placeholder)
+        SearchMode.BRAND -> "Search brand…"
+        SearchMode.SALT -> "Search salt…"
+        SearchMode.MANUFACTURER -> "Search manufacturer…"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (onBack != null) 4.dp else RxSpacing.lg,
+                    end = RxSpacing.md,
+                    top = 6.dp,
+                    bottom = 6.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (onBack != null) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("drug_index_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = colorScheme.primary
+                    )
+                }
+            }
+
+            RxSearchBar(
+                value = query,
+                onValueChange = onQueryChanged,
+                placeholder = searchPlaceholder,
+                inputTestTag = "search_input",
+                clearButtonTestTag = "clear_search_button",
+                onClear = onClearQuery,
+                clearContentDescription = stringResource(R.string.search_clear_cd),
+                trailingTelemetry = null,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (rxItemCount > 0 && onOpenActiveRx != null) {
+                QuietRxIconButton(
+                    rxItemCount = rxItemCount,
+                    onClick = onOpenActiveRx,
+                    testTag = "formulary_quiet_rx_button"
+                )
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+fun FormularyScrollableFilterControls(
+    @Suppress("UNUSED_PARAMETER") query: String,
+    @Suppress("UNUSED_PARAMETER") activeOnly: Boolean,
+    recentsOnly: Boolean,
+    janAushadhiOnly: Boolean,
+    searchMode: SearchMode,
+    sortOrder: DrugSortOrder,
+    dosageFormFilter: DosageFormFilter,
+    compositionFilter: CompositionFilter,
+    selectedManufacturer: String?,
+    availableManufacturers: List<String>,
+    hasSecondaryFilters: Boolean,
+    onSelectSearchMode: (SearchMode) -> Unit,
+    onSelectSortOrder: (DrugSortOrder) -> Unit,
+    onSelectDosageFormFilter: (DosageFormFilter) -> Unit,
+    onSelectCompositionFilter: (CompositionFilter) -> Unit,
+    onSelectManufacturerFilter: (String?) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onToggleActiveOnly: () -> Unit,
+    onToggleRecentsOnly: () -> Unit,
+    onToggleJanAushadhiOnly: () -> Unit,
+    onClearSecondaryFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    var showFormMenu by remember { mutableStateOf(false) }
+    var showFiltersSheet by remember { mutableStateOf(false) }
+
+    val sheetFilterCount = remember(searchMode, sortOrder, compositionFilter, selectedManufacturer, recentsOnly) {
+        var count = 0
+        if (searchMode != SearchMode.ALL) count++
+        if (sortOrder != DrugSortOrder.RELEVANCE) count++
+        if (compositionFilter != CompositionFilter.ALL) count++
+        if (selectedManufacturer != null) count++
+        if (recentsOnly) count++
+        count
+    }
+
+    val anyActiveFilter = hasSecondaryFilters || janAushadhiOnly || recentsOnly || searchMode != SearchMode.ALL
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = RxSpacing.lg, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RxChip(
+                label = "Jan Aushadhi",
+                selected = janAushadhiOnly,
+                icon = if (janAushadhiOnly) Icons.Rounded.Check else null,
+                onClick = onToggleJanAushadhiOnly,
+                testTag = "filter_jan_aushadhi_chip"
+            )
+
+            Box {
+                CompactDropdownChip(
+                    label = if (dosageFormFilter == DosageFormFilter.ALL) "Form" else dosageFormFilter.label,
+                    selected = dosageFormFilter != DosageFormFilter.ALL,
+                    testTag = "filter_dosage_form_chip",
+                    onClick = { showFormMenu = true }
+                )
+                DropdownMenu(
+                    expanded = showFormMenu,
+                    onDismissRequest = { showFormMenu = false },
+                    containerColor = colorScheme.surface
+                ) {
+                    DosageFormFilter.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (option == DosageFormFilter.ALL) "All Forms" else option.label,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (dosageFormFilter == option) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (dosageFormFilter == option) colorScheme.primary else colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                onSelectDosageFormFilter(option)
+                                showFormMenu = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            CompactDropdownChip(
+                label = if (sheetFilterCount > 0) "Filters ($sheetFilterCount)" else "Filters",
+                selected = sheetFilterCount > 0,
+                testTag = "open_drug_filters_sheet_chip",
+                onClick = { showFiltersSheet = true }
+            )
+
+            if (anyActiveFilter) {
+                Surface(
+                    onClick = {
+                        onClearSecondaryFilters()
+                        if (janAushadhiOnly) onToggleJanAushadhiOnly()
+                        if (recentsOnly) onToggleRecentsOnly()
+                        if (searchMode != SearchMode.ALL) onSelectSearchMode(SearchMode.ALL)
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("clear_secondary_filters_chip"),
+                    shape = RxCorners.SmallControl,
+                    color = colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Reset filters",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Reset",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+    }
+
+    if (showFiltersSheet) {
+        DrugFiltersBottomSheet(
+            searchMode = searchMode,
+            sortOrder = sortOrder,
+            compositionFilter = compositionFilter,
+            selectedManufacturer = selectedManufacturer,
+            availableManufacturers = availableManufacturers,
+            recentsOnly = recentsOnly,
+            onSelectSearchMode = onSelectSearchMode,
+            onSelectSortOrder = onSelectSortOrder,
+            onSelectCompositionFilter = onSelectCompositionFilter,
+            onSelectManufacturerFilter = onSelectManufacturerFilter,
+            onToggleRecentsOnly = onToggleRecentsOnly,
+            onResetAll = {
+                onClearSecondaryFilters()
+                if (recentsOnly) onToggleRecentsOnly()
+                if (searchMode != SearchMode.ALL) onSelectSearchMode(SearchMode.ALL)
+            },
+            onDismiss = { showFiltersSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun DrugFiltersBottomSheet(
+    searchMode: SearchMode,
+    sortOrder: DrugSortOrder,
+    compositionFilter: CompositionFilter,
+    selectedManufacturer: String?,
+    availableManufacturers: List<String>,
+    recentsOnly: Boolean,
+    onSelectSearchMode: (SearchMode) -> Unit,
+    onSelectSortOrder: (DrugSortOrder) -> Unit,
+    onSelectCompositionFilter: (CompositionFilter) -> Unit,
+    onSelectManufacturerFilter: (String?) -> Unit,
+    onToggleRecentsOnly: () -> Unit,
+    onResetAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RxCorners.Sheet,
+        containerColor = colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = RxSpacing.xl)
+                .padding(bottom = RxSpacing.xxl)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(RxSpacing.lg)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Filters",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colorScheme.onSurface
+                )
+                TextButton(onClick = onResetAll) {
+                    Text("Reset")
+                }
+            }
+
+            FilterGroupSection(title = "Search Scope") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SearchMode.entries.forEach { mode ->
+                        RxChip(
+                            label = mode.label,
+                            selected = searchMode == mode,
+                            onClick = { onSelectSearchMode(mode) },
+                            testTag = "search_scope_${mode.name.lowercase(Locale.ROOT)}"
+                        )
+                    }
+                }
+            }
+
+            FilterGroupSection(title = "Sort By") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DrugSortOrder.entries.forEach { order ->
+                        RxChip(
+                            label = order.label,
+                            selected = sortOrder == order,
+                            onClick = { onSelectSortOrder(order) },
+                            testTag = "sort_order_${order.name.lowercase(Locale.ROOT)}"
+                        )
+                    }
+                }
+            }
+
+            FilterGroupSection(title = "Salt Composition") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompositionFilter.entries.forEach { option ->
+                        RxChip(
+                            label = option.label,
+                            selected = compositionFilter == option,
+                            onClick = { onSelectCompositionFilter(option) },
+                            testTag = "composition_filter_${option.name.lowercase(Locale.ROOT)}"
+                        )
+                    }
+                }
+            }
+
+            FilterGroupSection(title = "History") {
+                RxChip(
+                    label = stringResource(R.string.filter_recents),
+                    selected = recentsOnly,
+                    icon = if (recentsOnly) Icons.Rounded.Check else null,
+                    onClick = onToggleRecentsOnly,
+                    testTag = "filter_recents_chip"
+                )
+            }
+
+            if (availableManufacturers.size > 1 || selectedManufacturer != null) {
+                FilterGroupSection(title = "Manufacturer") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RxChip(
+                            label = "All",
+                            selected = selectedManufacturer == null,
+                            onClick = { onSelectManufacturerFilter(null) },
+                            testTag = "filter_maker_all"
+                        )
+                        availableManufacturers.take(12).forEach { maker ->
+                            RxChip(
+                                label = maker,
+                                selected = selectedManufacturer == maker,
+                                onClick = { onSelectManufacturerFilter(maker) },
+                                testTag = "filter_maker_$maker"
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Button(
+                onClick = onDismiss,
+                shape = RxCorners.Input,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("Done")
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterGroupSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        content()
+    }
+}
+
+@Composable
+fun CommandHeader(
+    query: String,
+    activeOnly: Boolean,
+    recentsOnly: Boolean,
+    queryLatencyMs: Long,
+    @Suppress("UNUSED_PARAMETER") catalogSummary: CatalogSummary,
+    onQueryChanged: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onToggleActiveOnly: () -> Unit,
+    onToggleRecentsOnly: () -> Unit,
+    onOpenImportSheet: () -> Unit,
+    modifier: Modifier = Modifier,
+    searchMode: SearchMode = SearchMode.ALL,
+    onSelectSearchMode: (SearchMode) -> Unit = {},
+    sortOrder: DrugSortOrder = DrugSortOrder.RELEVANCE,
+    dosageFormFilter: DosageFormFilter = DosageFormFilter.ALL,
+    compositionFilter: CompositionFilter = CompositionFilter.ALL,
+    selectedManufacturer: String? = null,
+    availableManufacturers: List<String> = emptyList(),
+    hasSecondaryFilters: Boolean = false,
+    onSelectSortOrder: (DrugSortOrder) -> Unit = {},
+    onSelectDosageFormFilter: (DosageFormFilter) -> Unit = {},
+    onSelectCompositionFilter: (CompositionFilter) -> Unit = {},
+    onSelectManufacturerFilter: (String?) -> Unit = {},
+    onClearSecondaryFilters: () -> Unit = {},
+    janAushadhiOnly: Boolean = false,
+    onToggleJanAushadhiOnly: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
+    rxItemCount: Int = 0,
+    onOpenActiveRx: (() -> Unit)? = null
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        FormularyPinnedSearchBar(
+            query = query,
+            searchMode = searchMode,
+            queryLatencyMs = queryLatencyMs,
+            onQueryChanged = onQueryChanged,
+            onClearQuery = onClearQuery,
+            onOpenImportSheet = onOpenImportSheet,
+            onBack = onBack,
+            rxItemCount = rxItemCount,
+            onOpenActiveRx = onOpenActiveRx
+        )
+        FormularyScrollableFilterControls(
+            query = query,
+            activeOnly = activeOnly,
+            recentsOnly = recentsOnly,
+            janAushadhiOnly = janAushadhiOnly,
+            searchMode = searchMode,
+            sortOrder = sortOrder,
+            dosageFormFilter = dosageFormFilter,
+            compositionFilter = compositionFilter,
+            selectedManufacturer = selectedManufacturer,
+            availableManufacturers = availableManufacturers,
+            hasSecondaryFilters = hasSecondaryFilters,
+            onSelectSearchMode = onSelectSearchMode,
+            onSelectSortOrder = onSelectSortOrder,
+            onSelectDosageFormFilter = onSelectDosageFormFilter,
+            onSelectCompositionFilter = onSelectCompositionFilter,
+            onSelectManufacturerFilter = onSelectManufacturerFilter,
+            onToggleActiveOnly = onToggleActiveOnly,
+            onToggleRecentsOnly = onToggleRecentsOnly,
+            onToggleJanAushadhiOnly = onToggleJanAushadhiOnly,
+            onClearSecondaryFilters = onClearSecondaryFilters
+        )
+    }
+}
+
+@Composable
+private fun CompactDropdownChip(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag),
+        shape = RxCorners.SmallControl,
+        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) colorScheme.primary else colorScheme.outlineVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                imageVector = Icons.Rounded.ArrowDropDown,
+                contentDescription = null,
+                tint = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+```
+### 2. app/src/main/java/com/example/ui/components/DrugListPane.kt
+*Enforces active-only drugs visually, removes the extra "Common" suggestion strip, removes ms and "indexed" telemetry, and replaces SQLite/FTS4 jargon with clean copy.*
+```kotlin
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.format.ClinicalDisplayFormatter
+import com.example.domain.format.PriceFormatter
+import com.example.domain.model.CatalogInitState
+import com.example.domain.model.Drug
+import com.example.ui.designsystem.RxShimmerSkeletonList
+import com.example.ui.designsystem.RxStatusBadge
+import com.example.ui.state.ListSectionMode
+import com.example.ui.theme.RxCorners
+import com.example.ui.theme.RxMonoStyles
+import com.example.ui.theme.RxSpacing
+import com.example.ui.theme.RxTheme
+import java.util.Locale
+
+@Composable
+fun DrugListPane(
+    drugs: List<Drug>,
+    query: String,
+    sectionMode: ListSectionMode,
+    usedTypoFallback: Boolean,
+    @Suppress("UNUSED_PARAMETER") queryLatencyMs: Long,
+    selectedDrugId: Long?,
+    isTwoPane: Boolean,
+    recentsOnly: Boolean,
+    addBottomNavigationInset: Boolean = true,
+    onSelectDrug: (Drug) -> Unit,
+    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") unfilteredResultCount: Int = drugs.size,
+    hasSecondaryFilters: Boolean = false,
+    activeFilterSummary: String? = null,
+    @Suppress("UNUSED_PARAMETER") catalogTotalCount: Int = 0,
+    hasMoreResults: Boolean = false,
+    isLoadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
+    onClearSecondaryFilters: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onSelectSuggestion: (String) -> Unit = {},
+    onClearRecents: () -> Unit = {},
+    catalogInitState: CatalogInitState = CatalogInitState.Idle,
+    onRetryBundledCatalogInit: () -> Unit = {},
+    highlightTokens: List<String> = emptyList(),
+    scrollableHeaderContent: (@Composable () -> Unit)? = null
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extended = RxTheme.extended
+    var showConfirmClearRecents by remember { mutableStateOf(false) }
+
+    val activeDrugs = remember(drugs) { drugs.filterNot { it.isDiscontinued } }
+    val triggerLoadIndex = (activeDrugs.size - 12).coerceAtLeast(0)
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colorScheme.surface)
+            .testTag("drug_results_list"),
+        contentPadding = PaddingValues(bottom = 24.dp)
+    ) {
+        if (scrollableHeaderContent != null) {
+            item(key = "formulary_scrollable_controls") {
+                scrollableHeaderContent()
+            }
+        }
+
+        when (catalogInitState) {
+            is CatalogInitState.Indexing -> {
+                item(key = "catalog_indexing_banner") {
+                    val fraction = catalogInitState.fraction
+                    val pctText = fraction?.let { "${(it * 100f).toInt()}%" } ?: ""
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = RxSpacing.lg, vertical = RxSpacing.sm)
+                            .testTag("bundled_catalog_indexing_banner"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Preparing medicine catalog…",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                            if (pctText.isNotEmpty()) {
+                                Text(
+                                    text = pctText,
+                                    style = RxMonoStyles.Telemetry,
+                                    color = colorScheme.primary
+                                )
+                            }
+                        }
+                        if (fraction != null) {
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colorScheme.primary,
+                                trackColor = colorScheme.surfaceVariant
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colorScheme.primary,
+                                trackColor = colorScheme.surfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (activeDrugs.isEmpty()) {
+                    item(key = "catalog_indexing_shimmer") {
+                        RxShimmerSkeletonList(rowCount = 5)
+                    }
+                }
+            }
+
+            is CatalogInitState.Failed -> {
+                item(key = "catalog_failed_banner") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(extended.warningContainer)
+                            .padding(horizontal = RxSpacing.lg, vertical = RxSpacing.sm)
+                            .testTag("bundled_catalog_failed_banner"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = catalogInitState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extended.warningContent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = onRetryBundledCatalogInit,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+
+        if (usedTypoFallback && activeDrugs.isNotEmpty()) {
+            item(key = "typo_fallback_banner") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(extended.infoContainer)
+                        .padding(horizontal = RxSpacing.lg, vertical = RxSpacing.sm)
+                        .testTag("typo_fallback_banner"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RxSpacing.sm)
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_auto_fix_high),
+                        contentDescription = null,
+                        tint = extended.infoContent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.banner_typo_fallback, query.trim()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = extended.infoContent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (activeDrugs.isNotEmpty() && (sectionMode == ListSectionMode.RECENTLY_VIEWED || !activeFilterSummary.isNullOrBlank())) {
+            item(key = "formulary_section_header") {
+                val sectionTitle = when {
+                    sectionMode == ListSectionMode.RECENTLY_VIEWED -> stringResource(R.string.section_top_recents)
+                    !activeFilterSummary.isNullOrBlank() -> activeFilterSummary
+                    else -> ""
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colorScheme.surfaceContainerLow)
+                        .padding(horizontal = RxSpacing.lg, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = sectionTitle,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (sectionMode == ListSectionMode.RECENTLY_VIEWED) {
+                        TextButton(
+                            onClick = { showConfirmClearRecents = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .heightIn(min = 32.dp)
+                                .testTag("clear_recents_button")
+                        ) {
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+            }
+        }
+
+        if (activeDrugs.isEmpty()) {
+            item(key = "empty_list_state") {
+                EmptyListState(
+                    isRecentsEmpty = query.isBlank() && recentsOnly,
+                    hasSecondaryFilters = hasSecondaryFilters,
+                    onClearSecondaryFilters = onClearSecondaryFilters,
+                    modifier = Modifier
+                        .fillParentMaxWidth()
+                        .padding(top = 48.dp)
+                )
+            }
+        } else {
+            itemsIndexed(
+                items = activeDrugs,
+                key = { _, drug -> drug.id }
+            ) { index, drug ->
+                if (hasMoreResults && !isLoadingMore && index >= triggerLoadIndex) {
+                    LaunchedEffect(activeDrugs.size, hasMoreResults) {
+                        onLoadMore()
+                    }
+                }
+
+                DenseDrugRow(
+                    drug = drug,
+                    highlightTokens = highlightTokens,
+                    isSelected = isTwoPane && selectedDrugId == drug.id,
+                    onClick = { onSelectDrug(drug) },
+                    modifier = Modifier.animateItem()
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = RxSpacing.lg),
+                    thickness = 0.5.dp,
+                    color = colorScheme.outlineVariant
+                )
+            }
+
+            if (isLoadingMore || hasMoreResults) {
+                item(key = "pagination_footer") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = RxSpacing.lg, vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isLoadingMore) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = colorScheme.primary
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick = onLoadMore,
+                                shape = RxCorners.SmallControl,
+                                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("load_more_drugs_button")
+                            ) {
+                                Text(
+                                    text = "Load More",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (addBottomNavigationInset) {
+            item(key = "bottom_nav_spacer") {
+                Spacer(modifier = Modifier.navigationBarsPadding())
+            }
+        }
+    }
+
+    if (showConfirmClearRecents) {
+        AlertDialog(
+            onDismissRequest = { showConfirmClearRecents = false },
+            shape = RxCorners.Sheet,
+            title = { Text("Clear Recents?") },
+            text = { Text("Remove recently viewed medicines from this device.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmClearRecents = false
+                        onClearRecents()
+                    },
+                    shape = RxCorners.Input,
+                    modifier = Modifier.testTag("confirm_clear_recents_button")
+                ) {
+                    Text("Clear")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmClearRecents = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DenseDrugRow(
+    drug: Drug,
+    highlightTokens: List<String>,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extended = RxTheme.extended
+
+    val rowBackground = if (isSelected) extended.selectedSurface else colorScheme.surface
+    val releaseInfo = remember(drug.name, drug.packSizeLabel) {
+        ClinicalDisplayFormatter.classifyReleaseCharacteristic(drug.name, drug.packSizeLabel)
+    }
+    val primaryHighlightColor = colorScheme.primary
+    val nameHighlighted = remember(drug.name, highlightTokens, primaryHighlightColor) {
+        buildHighlightedText(drug.name, highlightTokens, primaryHighlightColor)
+    }
+    val compDisplay = drug.composition.ifBlank { drug.packSizeLabel }
+    val compHighlighted = remember(compDisplay, highlightTokens, primaryHighlightColor) {
+        buildHighlightedText(compDisplay, highlightTokens, primaryHighlightColor)
+    }
+    val isJanAushadhi = remember(drug.externalId, drug.manufacturerName, drug.sourceTag) {
+        drug.sourceTag == Drug.SOURCE_JAN_AUSHADHI ||
+            drug.externalId?.startsWith("pmbjp", ignoreCase = true) == true ||
+            drug.manufacturerName.contains("jan aushadhi", ignoreCase = true) ||
+            drug.manufacturerName.contains("pmbjp", ignoreCase = true)
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(rowBackground)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .testTag("drug_row_${drug.id}"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .heightIn(min = 64.dp)
+                    .background(colorScheme.primary)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(
+                    start = if (isSelected) 13.dp else RxSpacing.lg,
+                    end = RxSpacing.lg,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = nameHighlighted,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                )
+
+                Text(
+                    text = PriceFormatter.formatInr(drug.priceInr),
+                    style = RxMonoStyles.PriceRow.copy(fontWeight = FontWeight.Bold),
+                    color = colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = compHighlighted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+
+                when {
+                    isJanAushadhi -> RxStatusBadge(
+                        text = "Jan Aushadhi",
+                        containerColor = extended.successContainer,
+                        contentColor = extended.successContent,
+                        borderColor = extended.successBorder
+                    )
+                    releaseInfo.shortBadge != null -> RxStatusBadge(
+                        text = releaseInfo.shortBadge!!,
+                        containerColor = extended.warningContainer,
+                        contentColor = extended.warningContent,
+                        borderColor = extended.warningBorder
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DiscontinuedPill(
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val extended = RxTheme.extended
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(6.dp),
+        color = extended.disabledContainer
+    ) {
+        Text(
+            text = stringResource(
+                if (compact) R.string.status_discontinued_short else R.string.status_discontinued_full
+            ),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (compact) 10.5.sp else 11.sp
+            ),
+            color = extended.disabledContent,
+            modifier = Modifier.padding(
+                horizontal = if (compact) 6.dp else 8.dp,
+                vertical = if (compact) 2.dp else 3.dp
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+private fun buildHighlightedText(
+    text: String,
+    tokens: List<String>,
+    highlightColor: androidx.compose.ui.graphics.Color
+) = buildAnnotatedString {
+    append(text)
+    if (tokens.isEmpty() || text.isEmpty()) return@buildAnnotatedString
+    val lower = text.lowercase(Locale.ROOT)
+    for (token in tokens) {
+        if (token.length < 2) continue
+        var startIdx = lower.indexOf(token)
+        while (startIdx >= 0) {
+            val endIdx = (startIdx + token.length).coerceAtMost(text.length)
+            addStyle(
+                style = SpanStyle(
+                    color = highlightColor,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                start = startIdx,
+                end = endIdx
+            )
+            startIdx = lower.indexOf(token, startIndex = endIdx)
+        }
+    }
+}
+
+@Composable
+private fun EmptyListState(
+    isRecentsEmpty: Boolean,
+    hasSecondaryFilters: Boolean,
+    onClearSecondaryFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.padding(horizontal = RxSpacing.xxxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RxSpacing.sm)
+    ) {
+        Text(
+            text = when {
+                hasSecondaryFilters -> "No matching medicines"
+                isRecentsEmpty -> "No recent lookups"
+                else -> "No results found"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        if (hasSecondaryFilters) {
+            OutlinedButton(
+                onClick = onClearSecondaryFilters,
+                shape = RxCorners.Input,
+                border = BorderStroke(1.dp, colorScheme.outline),
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text("Reset Filters")
+            }
+        }
+    }
+}
+
+```
+### 3. app/src/main/java/com/example/ui/components/DrugDetailPane.kt
+*Replaces 6 bordered cards with a clean, flat clinical monograph. Removes "Active" and "Immediate Release" noise badges, removes "Salt 1" badges, removes repetitive "Browse all brands..." helper text, and filters out discontinued alternatives.*
+```kotlin
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.domain.format.AlternativeComparisonResult
+import com.example.domain.format.ClinicalDisplayFormatter
+import com.example.domain.format.ClinicalFormatters
+import com.example.domain.format.ReleaseCharacteristic
+import com.example.domain.model.Drug
+import com.example.domain.model.DrugClinicalIndication
+import com.example.ui.designsystem.RxShimmerSkeletonList
+import com.example.ui.designsystem.RxStatusBadge
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.RxCorners
+import com.example.ui.theme.RxMonoStyles
+import com.example.ui.theme.RxSpacing
+import com.example.ui.theme.RxTheme
+
+private data class ClassifiedAlternative(
+    val drug: Drug,
+    val comparison: AlternativeComparisonResult
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DrugDetailPane(
+    drug: Drug?,
+    alternatives: List<Drug>,
+    isLoadingAlternatives: Boolean,
+    clinicalIndications: List<DrugClinicalIndication> = emptyList(),
+    onOpenClinicalIndication: ((DrugClinicalIndication) -> Unit)? = null,
+    onSelectAlternative: (Drug) -> Unit,
+    onPivotToSaltSearch: (String) -> Unit,
+    onPivotToManufacturerSearch: (String) -> Unit,
+    onBack: (() -> Unit)? = null,
+    isInComparison: Boolean = false,
+    onToggleCompare: ((Drug) -> Unit)? = null,
+    onAddToActivePrescription: ((Drug) -> Unit)? = null,
+    isAddedToActivePrescription: Boolean = false,
+    rxItemCount: Int = 0,
+    onOpenActiveRx: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ext = RxTheme.extended
+    val haptics = LocalHapticFeedback.current
+    val clipboardManager = LocalClipboardManager.current
+    var copiedComposition by remember(drug?.id) { mutableStateOf(false) }
+
+    if (drug == null) {
+        EmptyDetailPlaceholder(modifier = modifier)
+        return
+    }
+
+    val formInfo = remember(drug.name, drug.packSizeLabel) {
+        ClinicalDisplayFormatter.classifyDosageForm(drug.name, drug.packSizeLabel)
+    }
+    val releaseInfo = remember(drug.name, drug.packSizeLabel) {
+        ClinicalDisplayFormatter.classifyReleaseCharacteristic(drug.name, drug.packSizeLabel)
+    }
+
+    val activeAlternatives = remember(alternatives) {
+        alternatives.filterNot { it.isDiscontinued }
+    }
+
+    val (equivalentAlternatives, nonInterchangeableAlternatives) = remember(drug, activeAlternatives) {
+        val classified = activeAlternatives.map { candidate ->
+            ClassifiedAlternative(
+                drug = candidate,
+                comparison = ClinicalDisplayFormatter.classifyAlternativeEquivalence(drug, candidate)
+            )
+        }
+        classified.partition { it.comparison.isDirectlyInterchangeable }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colorScheme.surface)
+            .testTag("drug_detail_pane")
+    ) {
+        CompactWorkspaceTopBar(
+            title = drug.medName,
+            onBack = onBack,
+            backTestTag = "detail_back_button",
+            backContentDescription = stringResource(R.string.cd_navigate_back),
+            actions = {
+                if (onToggleCompare != null && activeAlternatives.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { onToggleCompare(drug) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 36.dp)
+                            .testTag("detail_compare_toggle_button"),
+                        shape = RxCorners.SmallControl,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isInComparison) colorScheme.primary else colorScheme.outlineVariant
+                        )
+                    ) {
+                        Text(
+                            text = if (isInComparison) "Comparing" else "Compare",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
+                if (onAddToActivePrescription != null) {
+                    QuietRxIconButton(
+                        rxItemCount = rxItemCount,
+                        isAdded = isAddedToActivePrescription,
+                        showWhenEmpty = true,
+                        onClick = {
+                            if (isAddedToActivePrescription && onOpenActiveRx != null) {
+                                onOpenActiveRx()
+                            } else {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onAddToActivePrescription(drug)
+                            }
+                        },
+                        contentDescription = if (isAddedToActivePrescription) "In active prescription" else "Add to prescription",
+                        testTag = "detail_add_to_rx_button"
+                    )
+                } else if (rxItemCount > 0 && onOpenActiveRx != null) {
+                    QuietRxIconButton(
+                        rxItemCount = rxItemCount,
+                        onClick = onOpenActiveRx,
+                        testTag = "detail_quiet_rx_button"
+                    )
+                }
+            }
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(colorScheme.surface),
+            contentPadding = PaddingValues(bottom = RxSpacing.xxl)
+        ) {
+            item(key = "hero_block") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = RxSpacing.lg, vertical = RxSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = drug.medName,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = drug.composition,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = JetBrainsMonoFamily,
+                                color = colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                clipboardManager.setText(
+                                    AnnotatedString("${drug.medName} — ${drug.composition} (${ClinicalFormatters.formatRupeeMrp(drug.mrp)})")
+                                )
+                                copiedComposition = true
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = if (copiedComposition) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Copy monograph",
+                                tint = if (copiedComposition) ext.verifiedGreen else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        RxStatusBadge(
+                            text = "${formInfo.shortLabel} · ${formInfo.routeLabel}",
+                            containerColor = colorScheme.surfaceContainerHigh,
+                            contentColor = colorScheme.onSurfaceVariant
+                        )
+                        if (releaseInfo.characteristic != ReleaseCharacteristic.STANDARD_IMMEDIATE) {
+                            RxStatusBadge(
+                                text = releaseInfo.displayLabel,
+                                containerColor = ext.warningContainer,
+                                contentColor = ext.warningContent,
+                                borderColor = ext.warningBorder
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = ClinicalFormatters.formatRupeeMrp(drug.mrp),
+                                style = RxMonoStyles.PriceHero,
+                                color = colorScheme.onSurface
+                            )
+                            ClinicalFormatters.formatUnitPrice(drug.mrp, drug.packSize)?.let { perUnit ->
+                                Text(
+                                    text = perUnit,
+                                    style = RxMonoStyles.Telemetry,
+                                    color = colorScheme.primary,
+                                    modifier = Modifier.padding(bottom = 3.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = drug.packSize,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = colorScheme.outlineVariant)
+            }
+
+            item(key = "composition_section") {
+                SectionStripHeader(title = "Composition")
+                drug.compositionParts.forEachIndexed { index, part ->
+                    val saltToken = remember(part) {
+                        part.saltName.ifBlank { part.raw.substringBefore("(").trim() }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onPivotToSaltSearch(saltToken) }
+                            .padding(horizontal = RxSpacing.lg, vertical = 10.dp)
+                            .testTag("salt_pivot_$index"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = part.raw,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = JetBrainsMonoFamily,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = ext.inkMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    if (index < drug.compositionParts.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = RxSpacing.lg),
+                            thickness = 0.5.dp,
+                            color = colorScheme.outlineVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = colorScheme.outlineVariant)
+            }
+
+            item(key = "manufacturer_row") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable { onPivotToManufacturerSearch(drug.manufacturer) }
+                        .padding(horizontal = RxSpacing.lg, vertical = 12.dp)
+                        .testTag("manufacturer_pivot_card"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Manufacturer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.inkMuted
+                        )
+                        Text(
+                            text = drug.manufacturer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = colorScheme.onSurface
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = ext.inkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                HorizontalDivider(color = colorScheme.outlineVariant)
+            }
+
+            if (clinicalIndications.isNotEmpty()) {
+                item(key = "indications_header") {
+                    SectionStripHeader(title = "Clinical Indications")
+                }
+                items(
+                    items = clinicalIndications,
+                    key = { "ind_${it.conditionId}_${it.opdTemplateId ?: 0L}_${it.conditionName}" }
+                ) { ind ->
+                    val isFirstLine = ind.therapyLine.contains("First", ignoreCase = true)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = onOpenClinicalIndication != null) {
+                                onOpenClinicalIndication?.invoke(ind)
+                            }
+                            .padding(horizontal = RxSpacing.lg, vertical = 12.dp)
+                            .testTag("open_indication_protocol_${ind.conditionId}_${ind.opdTemplateId ?: 0L}"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = ind.conditionName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                RxStatusBadge(
+                                    text = ind.therapyLine,
+                                    containerColor = if (isFirstLine) ext.verifiedMint else ext.amberContainer,
+                                    contentColor = if (isFirstLine) ext.verifiedGreen else ext.amberAccent
+                                )
+                            }
+                            if (ind.dosageNote.isNotBlank()) {
+                                Text(
+                                    text = ind.dosageNote,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = ext.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (onOpenClinicalIndication != null) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Open protocol",
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = RxSpacing.lg),
+                        thickness = 0.5.dp,
+                        color = colorScheme.outlineVariant
+                    )
+                }
+                item(key = "indications_footer_divider") {
+                    HorizontalDivider(color = colorScheme.outlineVariant)
+                }
+            }
+
+            item(key = "alternatives_header") {
+                SectionStripHeader(
+                    title = "Alternatives",
+                    trailing = if (equivalentAlternatives.isNotEmpty()) "${equivalentAlternatives.size} exact" else null
+                )
+            }
+
+            if (isLoadingAlternatives) {
+                item(key = "alternatives_loading") {
+                    RxShimmerSkeletonList(rowCount = 3)
+                }
+            } else if (activeAlternatives.isEmpty()) {
+                item(key = "alternatives_empty") {
+                    Text(
+                        text = stringResource(R.string.detail_no_alternatives),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ext.inkMuted,
+                        modifier = Modifier.padding(horizontal = RxSpacing.lg, vertical = RxSpacing.md)
+                    )
+                }
+            } else {
+                items(
+                    items = equivalentAlternatives,
+                    key = { "alt_eq_${it.drug.id}" }
+                ) { entry ->
+                    AlternativeBrandRow(
+                        alternative = entry.drug,
+                        comparison = entry.comparison,
+                        referenceMrp = drug.mrp,
+                        onClick = {
+                            if (onToggleCompare != null) onToggleCompare(entry.drug)
+                            else onSelectAlternative(entry.drug)
+                        }
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = RxSpacing.lg),
+                        thickness = 0.5.dp,
+                        color = colorScheme.outlineVariant
+                    )
+                }
+
+                if (nonInterchangeableAlternatives.isNotEmpty()) {
+                    item(key = "alt_diff_group_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ext.warningContainer)
+                                .padding(horizontal = RxSpacing.lg, vertical = 8.dp)
+                                .testTag("non_interchangeable_alternatives_header"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = ext.warningContent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Different form or release — verify before substituting",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = ext.warningContent
+                            )
+                        }
+                    }
+                    items(
+                        items = nonInterchangeableAlternatives,
+                        key = { "alt_diff_${it.drug.id}" }
+                    ) { entry ->
+                        AlternativeBrandRow(
+                            alternative = entry.drug,
+                            comparison = entry.comparison,
+                            referenceMrp = drug.mrp,
+                            onClick = {
+                                if (onToggleCompare != null) onToggleCompare(entry.drug)
+                                else onSelectAlternative(entry.drug)
+                            }
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = RxSpacing.lg),
+                            thickness = 0.5.dp,
+                            color = colorScheme.outlineVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionStripHeader(
+    title: String,
+    trailing: String? = null
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colorScheme.surfaceContainerLow)
+            .padding(horizontal = RxSpacing.lg, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colorScheme.onSurfaceVariant
+        )
+        if (!trailing.isNullOrBlank()) {
+            Text(
+                text = trailing,
+                style = RxMonoStyles.Telemetry,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlternativeBrandRow(
+    alternative: Drug,
+    comparison: AlternativeComparisonResult,
+    referenceMrp: Double?,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ext = RxTheme.extended
+    val savingsLabel = remember(alternative.mrp, referenceMrp) {
+        ClinicalFormatters.formatSavingsBadge(
+            candidateMrp = alternative.mrp,
+            referenceMrp = referenceMrp
+        )
+    }
+    val isCheaper = remember(alternative.mrp, referenceMrp) {
+        alternative.mrp != null && referenceMrp != null && alternative.mrp!! < referenceMrp
+    }
+    val subtitleText = remember(alternative.manufacturer, alternative.packSize, comparison) {
+        if (!comparison.isDirectlyInterchangeable && !comparison.reasonBadge.isNullOrBlank()) {
+            "${ClinicalDisplayFormatter.shortenManufacturer(alternative.manufacturer)} · ${comparison.reasonBadge}"
+        } else {
+            listOf(
+                ClinicalDisplayFormatter.shortenManufacturer(alternative.manufacturer),
+                ClinicalDisplayFormatter.shortenPackLabel(alternative.packSize)
+            ).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = RxSpacing.lg, vertical = 12.dp)
+            .testTag("alternative_card_${alternative.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = RxSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = alternative.medName,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodySmall,
+                color = ext.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = ClinicalFormatters.formatRupeeMrp(alternative.mrp),
+                style = RxMonoStyles.PriceRow,
+                color = colorScheme.onSurface
+            )
+            if (savingsLabel != null && comparison.isDirectlyInterchangeable) {
+                Spacer(modifier = Modifier.height(2.dp))
+                RxStatusBadge(
+                    text = savingsLabel,
+                    containerColor = if (isCheaper) ext.verifiedMint else colorScheme.surfaceVariant,
+                    contentColor = if (isCheaper) ext.verifiedGreen else ext.inkSecondary,
+                    monospace = true
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDetailPlaceholder(modifier: Modifier = Modifier) {
+    val ext = RxTheme.extended
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(RxSpacing.xxxl)
+            .testTag("empty_detail_placeholder"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_medication),
+                contentDescription = null,
+                tint = ext.inkMuted,
+                modifier = Modifier.size(32.dp)
+            )
+            Text(
+                text = stringResource(R.string.empty_detail_pane_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+```
+### Ready for Phase 2 & Phase 3
+Because rxxsheet-1--context.md truncated halfway through Home3DLauncherGrid.kt, paste these 4 files next so I can deliver zero-hallucination, drop-in code for **Phase 2** (4-Icon Home + More Tools + VM activeOnly = true) and **Phase 3** (Quick OPD Regimen-First + Collapsed Advice/Red-Flags/Safety-Swaps Drawer):
+ 1. app/src/main/java/com/example/ui/components/Home3DLauncherGrid.kt
+ 2. app/src/main/java/com/example/ui/RxSheetApp.kt
+ 3. app/src/main/java/com/example/ui/state/DrugSearchViewModel.kt
+ 4. app/src/main/java/com/example/ui/components/QuickRxDiseaseDetailPane.kt

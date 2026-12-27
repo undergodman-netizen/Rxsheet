@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="rxsheet_clinical_v1.db" />
+    <exclude domain="database" path="rxsheet_clinical_v1.db-wal" />
+    <exclude domain="database" path="rxsheet_clinical_v1.db-shm" />
+    <exclude domain="file" path="datastore/rxsheet_user_preferences.preferences_pb" />
+</full-backup-content>

@@ -1,0 +1,1760 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 9,
+    "identityHash": "788fa096d9eeac3d8646742588ba5726",
+    "entities": [
+      {
+        "tableName": "drugs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `external_id` TEXT, `name` TEXT NOT NULL, `name_norm` TEXT NOT NULL, `price_inr` REAL, `is_discontinued` INTEGER NOT NULL, `manufacturer_name` TEXT NOT NULL, `drug_type` TEXT NOT NULL, `pack_size_label` TEXT NOT NULL, `composition` TEXT NOT NULL, `composition_norm` TEXT NOT NULL, `composition_key` TEXT NOT NULL, `source_tag` TEXT NOT NULL, `dosage_form_code` TEXT NOT NULL DEFAULT 'OTHER', `is_combination` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "externalId",
+            "columnName": "external_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nameNorm",
+            "columnName": "name_norm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priceInr",
+            "columnName": "price_inr",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "isDiscontinued",
+            "columnName": "is_discontinued",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manufacturerName",
+            "columnName": "manufacturer_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugType",
+            "columnName": "drug_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "packSizeLabel",
+            "columnName": "pack_size_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "composition",
+            "columnName": "composition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "compositionNorm",
+            "columnName": "composition_norm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "compositionKey",
+            "columnName": "composition_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceTag",
+            "columnName": "source_tag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dosageFormCode",
+            "columnName": "dosage_form_code",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'OTHER'"
+          },
+          {
+            "fieldPath": "isCombination",
+            "columnName": "is_combination",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_drugs_name_norm",
+            "unique": false,
+            "columnNames": [
+              "name_norm"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_name_norm` ON `${TABLE_NAME}` (`name_norm`)"
+          },
+          {
+            "name": "index_drugs_composition_norm",
+            "unique": false,
+            "columnNames": [
+              "composition_norm"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_composition_norm` ON `${TABLE_NAME}` (`composition_norm`)"
+          },
+          {
+            "name": "index_drugs_external_id",
+            "unique": false,
+            "columnNames": [
+              "external_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_external_id` ON `${TABLE_NAME}` (`external_id`)"
+          },
+          {
+            "name": "index_drugs_source_tag_is_discontinued",
+            "unique": false,
+            "columnNames": [
+              "source_tag",
+              "is_discontinued"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_source_tag_is_discontinued` ON `${TABLE_NAME}` (`source_tag`, `is_discontinued`)"
+          },
+          {
+            "name": "index_drugs_composition_key_is_discontinued_price_inr",
+            "unique": false,
+            "columnNames": [
+              "composition_key",
+              "is_discontinued",
+              "price_inr"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_composition_key_is_discontinued_price_inr` ON `${TABLE_NAME}` (`composition_key`, `is_discontinued`, `price_inr`)"
+          },
+          {
+            "name": "index_drugs_dosage_form_code_is_discontinued",
+            "unique": false,
+            "columnNames": [
+              "dosage_form_code",
+              "is_discontinued"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_dosage_form_code_is_discontinued` ON `${TABLE_NAME}` (`dosage_form_code`, `is_discontinued`)"
+          },
+          {
+            "name": "index_drugs_is_combination_is_discontinued",
+            "unique": false,
+            "columnNames": [
+              "is_combination",
+              "is_discontinued"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_is_combination_is_discontinued` ON `${TABLE_NAME}` (`is_combination`, `is_discontinued`)"
+          },
+          {
+            "name": "index_drugs_is_discontinued_price_inr",
+            "unique": false,
+            "columnNames": [
+              "is_discontinued",
+              "price_inr"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drugs_is_discontinued_price_inr` ON `${TABLE_NAME}` (`is_discontinued`, `price_inr`)"
+          }
+        ]
+      },
+      {
+        "tableName": "drugs_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`name` TEXT NOT NULL, `composition` TEXT NOT NULL, `manufacturer_name` TEXT NOT NULL, tokenize=unicode61, content=`drugs`)",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "composition",
+            "columnName": "composition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manufacturerName",
+            "columnName": "manufacturer_name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [],
+          "contentTable": "drugs",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_drugs_fts_BEFORE_UPDATE BEFORE UPDATE ON `drugs` BEGIN DELETE FROM `drugs_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_drugs_fts_BEFORE_DELETE BEFORE DELETE ON `drugs` BEGIN DELETE FROM `drugs_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_drugs_fts_AFTER_UPDATE AFTER UPDATE ON `drugs` BEGIN INSERT INTO `drugs_fts`(`docid`, `name`, `composition`, `manufacturer_name`) VALUES (NEW.`rowid`, NEW.`name`, NEW.`composition`, NEW.`manufacturer_name`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_drugs_fts_AFTER_INSERT AFTER INSERT ON `drugs` BEGIN INSERT INTO `drugs_fts`(`docid`, `name`, `composition`, `manufacturer_name`) VALUES (NEW.`rowid`, NEW.`name`, NEW.`composition`, NEW.`manufacturer_name`); END"
+        ]
+      },
+      {
+        "tableName": "recent_drugs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`drug_id` INTEGER NOT NULL, `last_viewed_at` INTEGER NOT NULL, `view_count` INTEGER NOT NULL, PRIMARY KEY(`drug_id`))",
+        "fields": [
+          {
+            "fieldPath": "drugId",
+            "columnName": "drug_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastViewedAt",
+            "columnName": "last_viewed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "viewCount",
+            "columnName": "view_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "drug_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_recent_drugs_last_viewed_at",
+            "unique": false,
+            "columnNames": [
+              "last_viewed_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recent_drugs_last_viewed_at` ON `${TABLE_NAME}` (`last_viewed_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "catalog_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singleton_id` INTEGER NOT NULL, `total_count` INTEGER NOT NULL, `active_count` INTEGER NOT NULL, `source_name` TEXT NOT NULL, `last_imported_at` INTEGER, `is_seeded` INTEGER NOT NULL, `bundled_version` INTEGER NOT NULL DEFAULT 0, `is_ready` INTEGER NOT NULL DEFAULT 1, `is_custom_import` INTEGER NOT NULL DEFAULT 0, `bodhi_pack_version` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`singleton_id`))",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singleton_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalCount",
+            "columnName": "total_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeCount",
+            "columnName": "active_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceName",
+            "columnName": "source_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastImportedAt",
+            "columnName": "last_imported_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isSeeded",
+            "columnName": "is_seeded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bundledVersion",
+            "columnName": "bundled_version",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isReady",
+            "columnName": "is_ready",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "isCustomImport",
+            "columnName": "is_custom_import",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "bodhiPackVersion",
+            "columnName": "bodhi_pack_version",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singleton_id"
+          ]
+        }
+      },
+      {
+        "tableName": "bodhi_symptoms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `normalized_name` TEXT NOT NULL, `category` TEXT NOT NULL, `variants_csv` TEXT NOT NULL DEFAULT '', `condition_count` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedName",
+            "columnName": "normalized_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variantsCsv",
+            "columnName": "variants_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "conditionCount",
+            "columnName": "condition_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bodhi_symptoms_normalized_name",
+            "unique": true,
+            "columnNames": [
+              "normalized_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bodhi_symptoms_normalized_name` ON `${TABLE_NAME}` (`normalized_name`)"
+          },
+          {
+            "name": "index_bodhi_symptoms_category",
+            "unique": false,
+            "columnNames": [
+              "category"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_symptoms_category` ON `${TABLE_NAME}` (`category`)"
+          }
+        ]
+      },
+      {
+        "tableName": "bodhi_conditions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `normalized_name` TEXT NOT NULL, `specialty` TEXT NOT NULL, `clinical_summary` TEXT NOT NULL, `red_flags` TEXT NOT NULL, `triage_level` TEXT NOT NULL DEFAULT '', `acuity_type` TEXT NOT NULL DEFAULT '', `secondary_specialties` TEXT NOT NULL DEFAULT '', `condition_synonyms` TEXT NOT NULL DEFAULT '', `parent_condition_norm` TEXT NOT NULL DEFAULT '', `loinc_labs_csv` TEXT NOT NULL DEFAULT '', `symptom_count` INTEGER NOT NULL DEFAULT 0, `generic_count` INTEGER NOT NULL DEFAULT 0, `subtype_count` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedName",
+            "columnName": "normalized_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clinicalSummary",
+            "columnName": "clinical_summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "redFlags",
+            "columnName": "red_flags",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triageLevel",
+            "columnName": "triage_level",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "acuityType",
+            "columnName": "acuity_type",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "secondarySpecialtiesCsv",
+            "columnName": "secondary_specialties",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "conditionSynonymsCsv",
+            "columnName": "condition_synonyms",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "parentConditionNorm",
+            "columnName": "parent_condition_norm",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "loincLabsCsv",
+            "columnName": "loinc_labs_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "symptomCount",
+            "columnName": "symptom_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "genericCount",
+            "columnName": "generic_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "subtypeCount",
+            "columnName": "subtype_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bodhi_conditions_normalized_name",
+            "unique": true,
+            "columnNames": [
+              "normalized_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bodhi_conditions_normalized_name` ON `${TABLE_NAME}` (`normalized_name`)"
+          },
+          {
+            "name": "index_bodhi_conditions_specialty",
+            "unique": false,
+            "columnNames": [
+              "specialty"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_conditions_specialty` ON `${TABLE_NAME}` (`specialty`)"
+          },
+          {
+            "name": "index_bodhi_conditions_parent_condition_norm",
+            "unique": false,
+            "columnNames": [
+              "parent_condition_norm"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_conditions_parent_condition_norm` ON `${TABLE_NAME}` (`parent_condition_norm`)"
+          }
+        ]
+      },
+      {
+        "tableName": "bodhi_conditions_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`name` TEXT NOT NULL, `condition_synonyms` TEXT NOT NULL, `clinical_summary` TEXT NOT NULL, `specialty` TEXT NOT NULL, tokenize=unicode61, content=`bodhi_conditions`)",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionSynonymsCsv",
+            "columnName": "condition_synonyms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clinicalSummary",
+            "columnName": "clinical_summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [],
+          "contentTable": "bodhi_conditions",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_bodhi_conditions_fts_BEFORE_UPDATE BEFORE UPDATE ON `bodhi_conditions` BEGIN DELETE FROM `bodhi_conditions_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_bodhi_conditions_fts_BEFORE_DELETE BEFORE DELETE ON `bodhi_conditions` BEGIN DELETE FROM `bodhi_conditions_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_bodhi_conditions_fts_AFTER_UPDATE AFTER UPDATE ON `bodhi_conditions` BEGIN INSERT INTO `bodhi_conditions_fts`(`docid`, `name`, `condition_synonyms`, `clinical_summary`, `specialty`) VALUES (NEW.`rowid`, NEW.`name`, NEW.`condition_synonyms`, NEW.`clinical_summary`, NEW.`specialty`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_bodhi_conditions_fts_AFTER_INSERT AFTER INSERT ON `bodhi_conditions` BEGIN INSERT INTO `bodhi_conditions_fts`(`docid`, `name`, `condition_synonyms`, `clinical_summary`, `specialty`) VALUES (NEW.`rowid`, NEW.`name`, NEW.`condition_synonyms`, NEW.`clinical_summary`, NEW.`specialty`); END"
+        ]
+      },
+      {
+        "tableName": "bodhi_symptom_condition_xref",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`symptom_id` INTEGER NOT NULL, `condition_id` INTEGER NOT NULL, `weight` REAL NOT NULL, `sensitivity_weight` REAL NOT NULL DEFAULT 1.0, `specificity_weight` REAL NOT NULL DEFAULT 1.0, `is_strong_predictor` INTEGER NOT NULL DEFAULT 0, `variant_modifiers_csv` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`symptom_id`, `condition_id`))",
+        "fields": [
+          {
+            "fieldPath": "symptomId",
+            "columnName": "symptom_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionId",
+            "columnName": "condition_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weight",
+            "columnName": "weight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sensitivityWeight",
+            "columnName": "sensitivity_weight",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "1.0"
+          },
+          {
+            "fieldPath": "specificityWeight",
+            "columnName": "specificity_weight",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "1.0"
+          },
+          {
+            "fieldPath": "isStrongPredictor",
+            "columnName": "is_strong_predictor",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "variantModifiersCsv",
+            "columnName": "variant_modifiers_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "symptom_id",
+            "condition_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bodhi_symptom_condition_xref_condition_id",
+            "unique": false,
+            "columnNames": [
+              "condition_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_symptom_condition_xref_condition_id` ON `${TABLE_NAME}` (`condition_id`)"
+          },
+          {
+            "name": "index_bodhi_symptom_condition_xref_symptom_id",
+            "unique": false,
+            "columnNames": [
+              "symptom_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_symptom_condition_xref_symptom_id` ON `${TABLE_NAME}` (`symptom_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "bodhi_condition_generics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `condition_id` INTEGER NOT NULL, `generic_name` TEXT NOT NULL, `normalized_generic` TEXT NOT NULL, `therapy_line` TEXT NOT NULL, `dosage_note` TEXT NOT NULL, `therapeutic_class` TEXT NOT NULL DEFAULT '')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionId",
+            "columnName": "condition_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genericName",
+            "columnName": "generic_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedGeneric",
+            "columnName": "normalized_generic",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "therapyLine",
+            "columnName": "therapy_line",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dosageNote",
+            "columnName": "dosage_note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "therapeuticClass",
+            "columnName": "therapeutic_class",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bodhi_condition_generics_condition_id_normalized_generic",
+            "unique": true,
+            "columnNames": [
+              "condition_id",
+              "normalized_generic"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_bodhi_condition_generics_condition_id_normalized_generic` ON `${TABLE_NAME}` (`condition_id`, `normalized_generic`)"
+          },
+          {
+            "name": "index_bodhi_condition_generics_normalized_generic",
+            "unique": false,
+            "columnNames": [
+              "normalized_generic"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bodhi_condition_generics_normalized_generic` ON `${TABLE_NAME}` (`normalized_generic`)"
+          }
+        ]
+      },
+      {
+        "tableName": "synonym_bridge",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`clinical_term` TEXT NOT NULL, `indian_salt_term` TEXT NOT NULL, PRIMARY KEY(`clinical_term`, `indian_salt_term`))",
+        "fields": [
+          {
+            "fieldPath": "clinicalTerm",
+            "columnName": "clinical_term",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "indianSaltTerm",
+            "columnName": "indian_salt_term",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "clinical_term",
+            "indian_salt_term"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_synonym_bridge_clinical_term",
+            "unique": false,
+            "columnNames": [
+              "clinical_term"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_synonym_bridge_clinical_term` ON `${TABLE_NAME}` (`clinical_term`)"
+          },
+          {
+            "name": "index_synonym_bridge_indian_salt_term",
+            "unique": false,
+            "columnNames": [
+              "indian_salt_term"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_synonym_bridge_indian_salt_term` ON `${TABLE_NAME}` (`indian_salt_term`)"
+          }
+        ]
+      },
+      {
+        "tableName": "opd_templates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `diagnosis_name` TEXT NOT NULL, `condition_id` INTEGER, `specialty` TEXT NOT NULL, `aliases_csv` TEXT NOT NULL, `follow_up_plan` TEXT NOT NULL, `investigations_csv` TEXT NOT NULL, `advice_csv` TEXT NOT NULL, `use_count` INTEGER NOT NULL DEFAULT 0, `last_used_at` INTEGER NOT NULL DEFAULT 0, `is_mine` INTEGER NOT NULL DEFAULT 0, `is_built_in` INTEGER NOT NULL DEFAULT 1, `case_category` TEXT NOT NULL DEFAULT 'General OPD')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diagnosisName",
+            "columnName": "diagnosis_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionId",
+            "columnName": "condition_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aliasesCsv",
+            "columnName": "aliases_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "followUpPlan",
+            "columnName": "follow_up_plan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "investigationsCsv",
+            "columnName": "investigations_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "adviceCsv",
+            "columnName": "advice_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "useCount",
+            "columnName": "use_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lastUsedAt",
+            "columnName": "last_used_at",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isMine",
+            "columnName": "is_mine",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isBuiltIn",
+            "columnName": "is_built_in",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "caseCategory",
+            "columnName": "case_category",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'General OPD'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_opd_templates_diagnosis_name",
+            "unique": false,
+            "columnNames": [
+              "diagnosis_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_opd_templates_diagnosis_name` ON `${TABLE_NAME}` (`diagnosis_name`)"
+          },
+          {
+            "name": "index_opd_templates_use_count",
+            "unique": false,
+            "columnNames": [
+              "use_count"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_opd_templates_use_count` ON `${TABLE_NAME}` (`use_count`)"
+          },
+          {
+            "name": "index_opd_templates_is_built_in",
+            "unique": false,
+            "columnNames": [
+              "is_built_in"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_opd_templates_is_built_in` ON `${TABLE_NAME}` (`is_built_in`)"
+          }
+        ]
+      },
+      {
+        "tableName": "template_drugs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `template_id` INTEGER NOT NULL, `generic_name` TEXT NOT NULL, `brand_name` TEXT NOT NULL, `dose_strength` TEXT NOT NULL, `route` TEXT NOT NULL, `frequency` TEXT NOT NULL, `duration` TEXT NOT NULL, `instructions` TEXT NOT NULL, `therapy_role` TEXT NOT NULL, `preferred_brand_id` INTEGER, `sort_order` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "templateId",
+            "columnName": "template_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genericName",
+            "columnName": "generic_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "brandName",
+            "columnName": "brand_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doseStrength",
+            "columnName": "dose_strength",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "route",
+            "columnName": "route",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frequency",
+            "columnName": "frequency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "duration",
+            "columnName": "duration",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instructions",
+            "columnName": "instructions",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "therapyRole",
+            "columnName": "therapy_role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preferredBrandId",
+            "columnName": "preferred_brand_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sort_order",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_template_drugs_template_id",
+            "unique": false,
+            "columnNames": [
+              "template_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_template_drugs_template_id` ON `${TABLE_NAME}` (`template_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "quick_rx_draft",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `patient_name` TEXT NOT NULL, `draft_json` TEXT NOT NULL, `patient_context_json` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientName",
+            "columnName": "patient_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "draftJson",
+            "columnName": "draft_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientContextJson",
+            "columnName": "patient_context_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "template_edit_patterns",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `template_id` INTEGER NOT NULL, `edit_signature` TEXT NOT NULL, `hit_count` INTEGER NOT NULL DEFAULT 1)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "templateId",
+            "columnName": "template_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editSignature",
+            "columnName": "edit_signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hitCount",
+            "columnName": "hit_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_template_edit_patterns_template_id_edit_signature",
+            "unique": true,
+            "columnNames": [
+              "template_id",
+              "edit_signature"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_template_edit_patterns_template_id_edit_signature` ON `${TABLE_NAME}` (`template_id`, `edit_signature`)"
+          }
+        ]
+      },
+      {
+        "tableName": "finalized_prescriptions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `patient_name` TEXT NOT NULL, `diagnosis_label` TEXT NOT NULL, `specialty` TEXT NOT NULL, `item_count` INTEGER NOT NULL, `draft_json` TEXT NOT NULL, `patient_context_json` TEXT NOT NULL, `formatted_text` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientName",
+            "columnName": "patient_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diagnosisLabel",
+            "columnName": "diagnosis_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemCount",
+            "columnName": "item_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "draftJson",
+            "columnName": "draft_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientContextJson",
+            "columnName": "patient_context_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "formattedText",
+            "columnName": "formatted_text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_finalized_prescriptions_created_at",
+            "unique": false,
+            "columnNames": [
+              "created_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finalized_prescriptions_created_at` ON `${TABLE_NAME}` (`created_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "ai_chat_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `last_preview` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPreview",
+            "columnName": "last_preview",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ai_chat_sessions_updated_at",
+            "unique": false,
+            "columnNames": [
+              "updated_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ai_chat_sessions_updated_at` ON `${TABLE_NAME}` (`updated_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "ai_chat_messages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `session_id` TEXT NOT NULL, `role` TEXT NOT NULL, `content` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `model_used` TEXT, `is_error` INTEGER NOT NULL, FOREIGN KEY(`session_id`) REFERENCES `ai_chat_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content",
+            "columnName": "content",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modelUsed",
+            "columnName": "model_used",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isError",
+            "columnName": "is_error",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ai_chat_messages_session_id_created_at",
+            "unique": false,
+            "columnNames": [
+              "session_id",
+              "created_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ai_chat_messages_session_id_created_at` ON `${TABLE_NAME}` (`session_id`, `created_at`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ai_chat_sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "session_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ai_chat_prompt",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singleton_id` INTEGER NOT NULL, `custom_prompt` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`singleton_id`))",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singleton_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customPrompt",
+            "columnName": "custom_prompt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singleton_id"
+          ]
+        }
+      },
+      {
+        "tableName": "jan_aushadhi_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sr_no` INTEGER NOT NULL, `drug_code` TEXT NOT NULL, `external_id` TEXT NOT NULL, `generic_name` TEXT NOT NULL, `unit_size` TEXT NOT NULL, `mrp` REAL NOT NULL, `therapeutic_group` TEXT NOT NULL, `group_priority` INTEGER NOT NULL, `is_consumable` INTEGER NOT NULL, `composition` TEXT NOT NULL, `canonical_salt_key` TEXT NOT NULL, `opd_diseases_csv` TEXT NOT NULL, `clinical_role` TEXT NOT NULL, `default_sig` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "srNo",
+            "columnName": "sr_no",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugCode",
+            "columnName": "drug_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "externalId",
+            "columnName": "external_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genericName",
+            "columnName": "generic_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unitSize",
+            "columnName": "unit_size",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mrp",
+            "columnName": "mrp",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "therapeuticGroup",
+            "columnName": "therapeutic_group",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupPriority",
+            "columnName": "group_priority",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isConsumable",
+            "columnName": "is_consumable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "composition",
+            "columnName": "composition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "canonicalSaltKey",
+            "columnName": "canonical_salt_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "opdDiseasesCsv",
+            "columnName": "opd_diseases_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clinicalRole",
+            "columnName": "clinical_role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultSig",
+            "columnName": "default_sig",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_jan_aushadhi_items_drug_code",
+            "unique": true,
+            "columnNames": [
+              "drug_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_jan_aushadhi_items_drug_code` ON `${TABLE_NAME}` (`drug_code`)"
+          },
+          {
+            "name": "index_jan_aushadhi_items_external_id",
+            "unique": false,
+            "columnNames": [
+              "external_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_jan_aushadhi_items_external_id` ON `${TABLE_NAME}` (`external_id`)"
+          },
+          {
+            "name": "index_jan_aushadhi_items_canonical_salt_key",
+            "unique": false,
+            "columnNames": [
+              "canonical_salt_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_jan_aushadhi_items_canonical_salt_key` ON `${TABLE_NAME}` (`canonical_salt_key`)"
+          },
+          {
+            "name": "index_jan_aushadhi_items_is_consumable_group_priority_therapeutic_group",
+            "unique": false,
+            "columnNames": [
+              "is_consumable",
+              "group_priority",
+              "therapeutic_group"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_jan_aushadhi_items_is_consumable_group_priority_therapeutic_group` ON `${TABLE_NAME}` (`is_consumable`, `group_priority`, `therapeutic_group`)"
+          }
+        ]
+      },
+      {
+        "tableName": "jan_aushadhi_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`generic_name` TEXT NOT NULL, `composition` TEXT NOT NULL, `therapeutic_group` TEXT NOT NULL, `opd_diseases_csv` TEXT NOT NULL, `drug_code` TEXT NOT NULL, tokenize=unicode61, content=`jan_aushadhi_items`)",
+        "fields": [
+          {
+            "fieldPath": "genericName",
+            "columnName": "generic_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "composition",
+            "columnName": "composition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "therapeuticGroup",
+            "columnName": "therapeutic_group",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "opdDiseasesCsv",
+            "columnName": "opd_diseases_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugCode",
+            "columnName": "drug_code",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [],
+          "contentTable": "jan_aushadhi_items",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_jan_aushadhi_fts_BEFORE_UPDATE BEFORE UPDATE ON `jan_aushadhi_items` BEGIN DELETE FROM `jan_aushadhi_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_jan_aushadhi_fts_BEFORE_DELETE BEFORE DELETE ON `jan_aushadhi_items` BEGIN DELETE FROM `jan_aushadhi_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_jan_aushadhi_fts_AFTER_UPDATE AFTER UPDATE ON `jan_aushadhi_items` BEGIN INSERT INTO `jan_aushadhi_fts`(`docid`, `generic_name`, `composition`, `therapeutic_group`, `opd_diseases_csv`, `drug_code`) VALUES (NEW.`rowid`, NEW.`generic_name`, NEW.`composition`, NEW.`therapeutic_group`, NEW.`opd_diseases_csv`, NEW.`drug_code`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_jan_aushadhi_fts_AFTER_INSERT AFTER INSERT ON `jan_aushadhi_items` BEGIN INSERT INTO `jan_aushadhi_fts`(`docid`, `generic_name`, `composition`, `therapeutic_group`, `opd_diseases_csv`, `drug_code`) VALUES (NEW.`rowid`, NEW.`generic_name`, NEW.`composition`, NEW.`therapeutic_group`, NEW.`opd_diseases_csv`, NEW.`drug_code`); END"
+        ]
+      },
+      {
+        "tableName": "adult_opd_protocols",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `condition_key` TEXT NOT NULL, `condition_id` INTEGER NOT NULL, `diagnosis_name` TEXT NOT NULL, `icd10_code` TEXT NOT NULL, `specialty` TEXT NOT NULL, `case_category` TEXT NOT NULL, `sub_category` TEXT NOT NULL, `opd_footfall_tier` TEXT NOT NULL, `use_count` INTEGER NOT NULL, `last_used_at` INTEGER NOT NULL, `aliases_csv` TEXT NOT NULL, `presenting_symptoms` TEXT NOT NULL, `payload_json` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionKey",
+            "columnName": "condition_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionId",
+            "columnName": "condition_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diagnosisName",
+            "columnName": "diagnosis_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "icd10Code",
+            "columnName": "icd10_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseCategory",
+            "columnName": "case_category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subCategory",
+            "columnName": "sub_category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "opdFootfallTier",
+            "columnName": "opd_footfall_tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "useCount",
+            "columnName": "use_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastUsedAt",
+            "columnName": "last_used_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aliasesCsv",
+            "columnName": "aliases_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presentingSymptoms",
+            "columnName": "presenting_symptoms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payload_json",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_adult_opd_protocols_condition_key",
+            "unique": true,
+            "columnNames": [
+              "condition_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_adult_opd_protocols_condition_key` ON `${TABLE_NAME}` (`condition_key`)"
+          },
+          {
+            "name": "index_adult_opd_protocols_specialty",
+            "unique": false,
+            "columnNames": [
+              "specialty"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_adult_opd_protocols_specialty` ON `${TABLE_NAME}` (`specialty`)"
+          },
+          {
+            "name": "index_adult_opd_protocols_case_category",
+            "unique": false,
+            "columnNames": [
+              "case_category"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_adult_opd_protocols_case_category` ON `${TABLE_NAME}` (`case_category`)"
+          },
+          {
+            "name": "index_adult_opd_protocols_use_count",
+            "unique": false,
+            "columnNames": [
+              "use_count"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_adult_opd_protocols_use_count` ON `${TABLE_NAME}` (`use_count`)"
+          }
+        ]
+      },
+      {
+        "tableName": "adult_opd_protocols_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`diagnosis_name` TEXT NOT NULL, `icd10_code` TEXT NOT NULL, `aliases_csv` TEXT NOT NULL, `presenting_symptoms` TEXT NOT NULL, `specialty` TEXT NOT NULL, `case_category` TEXT NOT NULL, tokenize=unicode61, content=`adult_opd_protocols`)",
+        "fields": [
+          {
+            "fieldPath": "diagnosisName",
+            "columnName": "diagnosis_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "icd10Code",
+            "columnName": "icd10_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aliasesCsv",
+            "columnName": "aliases_csv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presentingSymptoms",
+            "columnName": "presenting_symptoms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "specialty",
+            "columnName": "specialty",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseCategory",
+            "columnName": "case_category",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [],
+          "contentTable": "adult_opd_protocols",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_adult_opd_protocols_fts_BEFORE_UPDATE BEFORE UPDATE ON `adult_opd_protocols` BEGIN DELETE FROM `adult_opd_protocols_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_adult_opd_protocols_fts_BEFORE_DELETE BEFORE DELETE ON `adult_opd_protocols` BEGIN DELETE FROM `adult_opd_protocols_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_adult_opd_protocols_fts_AFTER_UPDATE AFTER UPDATE ON `adult_opd_protocols` BEGIN INSERT INTO `adult_opd_protocols_fts`(`docid`, `diagnosis_name`, `icd10_code`, `aliases_csv`, `presenting_symptoms`, `specialty`, `case_category`) VALUES (NEW.`rowid`, NEW.`diagnosis_name`, NEW.`icd10_code`, NEW.`aliases_csv`, NEW.`presenting_symptoms`, NEW.`specialty`, NEW.`case_category`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_adult_opd_protocols_fts_AFTER_INSERT AFTER INSERT ON `adult_opd_protocols` BEGIN INSERT INTO `adult_opd_protocols_fts`(`docid`, `diagnosis_name`, `icd10_code`, `aliases_csv`, `presenting_symptoms`, `specialty`, `case_category`) VALUES (NEW.`rowid`, NEW.`diagnosis_name`, NEW.`icd10_code`, NEW.`aliases_csv`, NEW.`presenting_symptoms`, NEW.`specialty`, NEW.`case_category`); END"
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '788fa096d9eeac3d8646742588ba5726')"
+    ]
+  }
+}
